@@ -1,11 +1,14 @@
 import {
   BadRequestException,
   ConflictException,
+  Inject,
   Injectable,
+  Logger,
   UnauthorizedException,
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { JwtService } from '@nestjs/jwt';
+import { ClientProxy } from '@nestjs/microservices';
 import type { StringValue } from 'ms';
 import * as bcrypt from 'bcrypt';
 import { UsersService } from '../users/users.service';
@@ -15,6 +18,8 @@ import { LoginDto } from './dto/login.dto';
 import { RefreshTokenDto } from './dto/refresh-token.dto';
 import { AuthResponseDto } from './dto/auth-response.dto';
 import { JwtPayload } from './types/jwt-payload.type';
+import { RABBITMQ_EVENTS_CLIENT } from './auth.constants';
+import { RmqPatterns } from './rmq.patterns';
 
 type JwtTokens = {
   accessToken: string;
@@ -23,10 +28,14 @@ type JwtTokens = {
 
 @Injectable()
 export class AuthService {
+  private readonly logger = new Logger(AuthService.name);
+
   constructor(
     private readonly usersService: UsersService,
     private readonly jwtService: JwtService,
     private readonly configService: ConfigService,
+    @Inject(RABBITMQ_EVENTS_CLIENT)
+    private readonly eventsClient: ClientProxy,
   ) {}
 
   async register(registerDto: RegisterDto): Promise<AuthResponseDto> {
@@ -56,6 +65,7 @@ export class AuthService {
       this.extractUserId(user),
       await this.hashValue(tokens.refreshToken),
     );
+    this.publishUserCreatedEvent(user);
 
     return this.buildAuthResponse(user, tokens);
   }
@@ -113,6 +123,30 @@ export class AuthService {
   async logout(userId: string): Promise<{ message: string }> {
     await this.usersService.updateRefreshTokenHash(userId, null);
     return { message: 'Logged out successfully' };
+  }
+
+  async validateAccessToken(token: string) {
+    if (!token || typeof token !== 'string') {
+      return { valid: false };
+    }
+
+    try {
+      const payload = await this.jwtService.verifyAsync<JwtPayload>(token, {
+        secret: this.configService.get<string>(
+          'JWT_ACCESS_SECRET',
+          'access-secret',
+        ),
+      });
+
+      return {
+        valid: true,
+        userId: payload.sub,
+        email: payload.email,
+        role: payload.role,
+      };
+    } catch {
+      return { valid: false };
+    }
   }
 
   private async generateTokens(user: User): Promise<JwtTokens> {
@@ -201,5 +235,23 @@ export class AuthService {
       'code' in error &&
       (error as { code?: number }).code === 11000
     );
+  }
+
+  private publishUserCreatedEvent(user: User): void {
+    const payload = {
+      userId: this.extractUserId(user),
+      email: user.email,
+      role: user.role,
+      name: user.name,
+      createdAt: new Date().toISOString(),
+    };
+
+    this.eventsClient.emit(RmqPatterns.USER_CREATED, payload).subscribe({
+      error: (error: unknown) => {
+        this.logger.warn(
+          `Failed to publish ${RmqPatterns.USER_CREATED}: ${String(error)}`,
+        );
+      },
+    });
   }
 }
