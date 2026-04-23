@@ -1,0 +1,75 @@
+services:
+  mongo:
+    image: mongo:7
+    container_name: backend-assignment-mongo
+    ports:
+      - '27017:27017'
+    volumes:
+      - mongo_data:/data/db
+    healthcheck:
+      test: ['CMD-SHELL', "mongosh --quiet --eval \"db.adminCommand('ping').ok\" || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 20s
+
+  rabbitmq:
+    image: rabbitmq:3-management
+    container_name: backend-assignment-rabbitmq
+    ports:
+      - '5672:5672'
+      - '15672:15672'
+    healthcheck:
+      test: ['CMD', 'rabbitmq-diagnostics', '-q', 'ping']
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 20s
+
+  auth-service:
+    build:
+      context: ./apps/auth-service
+      dockerfile: Dockerfile
+    container_name: backend-assignment-auth-service
+    depends_on:
+      mongo:
+        condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
+    environment:
+      PORT: 3001
+      MONGO_URI: mongodb://mongo:27017/auth-service
+      JWT_ACCESS_SECRET: change-me-access-secret
+      JWT_REFRESH_SECRET: change-me-refresh-secret
+      JWT_ACCESS_EXPIRES_IN: 15m
+      JWT_REFRESH_EXPIRES_IN: 7d
+      BCRYPT_SALT_ROUNDS: 10
+      RABBITMQ_URL: amqp://rabbitmq:5672
+      RABBITMQ_AUTH_QUEUE: auth_queue
+      RABBITMQ_EVENTS_QUEUE: events_queue
+    ports:
+      - '3001:3001'
+
+  product-service:
+    build:
+      context: ./apps/product-service
+      dockerfile: Dockerfile
+    container_name: backend-assignment-product-service
+    depends_on:
+      mongo:
+        condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
+      auth-service:
+        condition: service_started
+    environment:
+      PORT: 3002
+      MONGO_URI: mongodb://mongo:27017/product-service
+      RABBITMQ_URL: amqp://rabbitmq:5672
+      RABBITMQ_AUTH_QUEUE: auth_queue
+      RABBITMQ_EVENTS_QUEUE: events_queue
+    ports:
+      - '3002:3002'
+
+volumes:
+  mongo_data:
