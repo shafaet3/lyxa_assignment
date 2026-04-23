@@ -160,7 +160,11 @@ export class AuthService {
   }
 
   private async hashValue(value: string): Promise<string> {
-    const saltRounds = this.configService.get<number>('BCRYPT_SALT_ROUNDS', 10);
+    const saltRoundsValue = this.configService.get<string>('BCRYPT_SALT_ROUNDS', '10');
+    const saltRounds = Number.parseInt(saltRoundsValue, 10);
+    if (Number.isNaN(saltRounds) || saltRounds < 4) {
+      throw new BadRequestException('Invalid BCRYPT_SALT_ROUNDS configuration');
+    }
     return bcrypt.hash(value, saltRounds);
   }
 
