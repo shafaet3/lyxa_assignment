@@ -16,8 +16,11 @@ export class ProductsService {
     private readonly productModel: ReturnModelType<typeof Product>,
   ) {}
 
-  create(createProductDto: CreateProductDto) {
-    return this.productModel.create(createProductDto);
+  create(createProductDto: CreateProductDto, ownerId: string) {
+    return this.productModel.create({
+      ...createProductDto,
+      ownerId,
+    });
   }
 
   findAll() {
@@ -36,11 +39,11 @@ export class ProductsService {
   async update(
     id: string,
     updateProductDto: UpdateProductDto,
-    requesterId?: string,
+    requesterId: string,
   ) {
     const product = await this.findOne(id);
 
-    if (requesterId && product.ownerId !== requesterId) {
+    if (product.ownerId !== requesterId) {
       throw new ForbiddenException(
         'Only the product owner can update this product',
       );
@@ -51,10 +54,10 @@ export class ProductsService {
     return product;
   }
 
-  async remove(id: string, requesterId?: string) {
+  async remove(id: string, requesterId: string) {
     const product = await this.findOne(id);
 
-    if (requesterId && product.ownerId !== requesterId) {
+    if (product.ownerId !== requesterId) {
       throw new ForbiddenException(
         'Only the product owner can delete this product',
       );

@@ -3,12 +3,20 @@ import {
   Controller,
   Delete,
   Get,
-  Headers,
+  UseGuards,
   Param,
   Patch,
   Post,
 } from '@nestjs/common';
-import { ApiHeader, ApiOperation, ApiParam, ApiTags } from '@nestjs/swagger';
+import {
+  ApiBearerAuth,
+  ApiOperation,
+  ApiParam,
+  ApiTags,
+} from '@nestjs/swagger';
+import { CurrentUser } from '../auth/decorators/current-user.decorator';
+import { RmqAuthGuard } from '../auth/guards/rmq-auth.guard';
+import type { AuthenticatedUser } from '../auth/types/authenticated-user.type';
 import { CreateProductDto } from './dto/create-product.dto';
 import { UpdateProductDto } from './dto/update-product.dto';
 import { ProductsService } from './products.service';
@@ -19,18 +27,27 @@ export class ProductsController {
   constructor(private readonly productsService: ProductsService) {}
 
   @Post()
+  @UseGuards(RmqAuthGuard)
+  @ApiBearerAuth()
   @ApiOperation({ summary: 'Create product' })
-  create(@Body() createProductDto: CreateProductDto) {
-    return this.productsService.create(createProductDto);
+  create(
+    @Body() createProductDto: CreateProductDto,
+    @CurrentUser() user: AuthenticatedUser,
+  ) {
+    return this.productsService.create(createProductDto, user.userId);
   }
 
   @Get()
+  @UseGuards(RmqAuthGuard)
+  @ApiBearerAuth()
   @ApiOperation({ summary: 'Get all products' })
   findAll() {
     return this.productsService.findAll();
   }
 
   @Get(':id')
+  @UseGuards(RmqAuthGuard)
+  @ApiBearerAuth()
   @ApiOperation({ summary: 'Get product by id' })
   @ApiParam({ name: 'id', required: true })
   findOne(@Param('id') id: string) {
@@ -38,32 +55,24 @@ export class ProductsController {
   }
 
   @Patch(':id')
+  @UseGuards(RmqAuthGuard)
+  @ApiBearerAuth()
   @ApiOperation({ summary: 'Update product (owner only)' })
   @ApiParam({ name: 'id', required: true })
-  @ApiHeader({
-    name: 'x-user-id',
-    required: false,
-    description:
-      'Temporary owner context for phase 4; replaced by auth token in phase 5',
-  })
   update(
     @Param('id') id: string,
     @Body() updateProductDto: UpdateProductDto,
-    @Headers('x-user-id') requesterId?: string,
+    @CurrentUser() user: AuthenticatedUser,
   ) {
-    return this.productsService.update(id, updateProductDto, requesterId);
+    return this.productsService.update(id, updateProductDto, user.userId);
   }
 
   @Delete(':id')
+  @UseGuards(RmqAuthGuard)
+  @ApiBearerAuth()
   @ApiOperation({ summary: 'Delete product (owner only)' })
   @ApiParam({ name: 'id', required: true })
-  @ApiHeader({
-    name: 'x-user-id',
-    required: false,
-    description:
-      'Temporary owner context for phase 4; replaced by auth token in phase 5',
-  })
-  remove(@Param('id') id: string, @Headers('x-user-id') requesterId?: string) {
-    return this.productsService.remove(id, requesterId);
+  remove(@Param('id') id: string, @CurrentUser() user: AuthenticatedUser) {
+    return this.productsService.remove(id, user.userId);
   }
 }

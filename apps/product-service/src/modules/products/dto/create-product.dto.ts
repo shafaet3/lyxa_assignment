@@ -23,8 +23,4 @@ export class CreateProductDto {
   @IsNumber()
   @Min(0)
   price!: number;
-
-  @ApiProperty({ example: 'user_123' })
-  @IsString()
-  ownerId!: string;
 }
