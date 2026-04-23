@@ -1,15 +1,23 @@
 {
   "name": "backend-assignment",
   "version": "1.0.0",
-  "description": "",
-  "main": "index.js",
+  "description": "Backend Developer Assignment - Microservices Architecture",
+  "private": true,
   "scripts": {
-    "test": "echo \"Error: no test specified\" && exit 1"
+    "dev:auth": "npm --prefix apps/auth-service run start:dev",
+    "dev:product": "npm --prefix apps/product-service run start:dev",
+    "build:auth": "npm --prefix apps/auth-service run build",
+    "build:product": "npm --prefix apps/product-service run build",
+    "lint:auth": "npm --prefix apps/auth-service run lint",
+    "lint:product": "npm --prefix apps/product-service run lint",
+    "test:auth": "npm --prefix apps/auth-service run test -- --runInBand auth.service.spec.ts",
+    "test:product": "npm --prefix apps/product-service run test -- --runInBand products.service.spec.ts",
+    "compose:up": "docker-compose up --build -d",
+    "compose:down": "docker-compose down"
   },
   "keywords": [],
   "author": "",
   "license": "ISC",
-  "type": "commonjs",
   "devDependencies": {
     "@nestjs/cli": "^11.0.21"
   }
