@@ -1,5 +1,6 @@
 import {
   BadRequestException,
+  ConflictException,
   Injectable,
   UnauthorizedException,
 } from '@nestjs/common';
@@ -31,16 +32,24 @@ export class AuthService {
   async register(registerDto: RegisterDto): Promise<AuthResponseDto> {
     const existingUser = await this.usersService.findByEmail(registerDto.email);
     if (existingUser) {
-      throw new BadRequestException('Email is already registered');
+      throw new ConflictException('Email is already registered');
     }
 
     const passwordHash = await this.hashValue(registerDto.password);
-    const user = await this.usersService.createUser({
-      name: registerDto.name,
-      email: registerDto.email,
-      passwordHash,
-      role: registerDto.role,
-    });
+    let user: User;
+    try {
+      user = await this.usersService.createUser({
+        name: registerDto.name,
+        email: registerDto.email,
+        passwordHash,
+        role: registerDto.role,
+      });
+    } catch (error) {
+      if (this.isDuplicateEmailError(error)) {
+        throw new ConflictException('Email is already registered');
+      }
+      throw error;
+    }
 
     const tokens = await this.generateTokens(user);
     await this.usersService.updateRefreshTokenHash(
@@ -160,7 +169,10 @@ export class AuthService {
   }
 
   private async hashValue(value: string): Promise<string> {
-    const saltRoundsValue = this.configService.get<string>('BCRYPT_SALT_ROUNDS', '10');
+    const saltRoundsValue = this.configService.get<string>(
+      'BCRYPT_SALT_ROUNDS',
+      '10',
+    );
     const saltRounds = Number.parseInt(saltRoundsValue, 10);
     if (Number.isNaN(saltRounds) || saltRounds < 4) {
       throw new BadRequestException('Invalid BCRYPT_SALT_ROUNDS configuration');
@@ -180,5 +192,14 @@ export class AuthService {
 
   private extractUserId(user: User): string {
     return (user as User & { _id: { toString(): string } })._id.toString();
+  }
+
+  private isDuplicateEmailError(error: unknown): boolean {
+    return (
+      typeof error === 'object' &&
+      error !== null &&
+      'code' in error &&
+      (error as { code?: number }).code === 11000
+    );
   }
 }
