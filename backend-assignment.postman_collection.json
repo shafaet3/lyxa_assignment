@@ -1,0 +1,298 @@
+{
+  "info": {
+    "_postman_id": "f4d5901f-4f56-4b6d-9a45-9e16ab9f80ce",
+    "name": "Backend Assignment - Full Flow",
+    "description": "Auth + Product microservices full test flow",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    { "key": "baseAuth", "value": "http://localhost:3001" },
+    { "key": "baseProduct", "value": "http://localhost:3002" },
+
+    { "key": "emailA", "value": "usera@example.com" },
+    { "key": "passwordA", "value": "Passw0rd!123" },
+    { "key": "nameA", "value": "User A" },
+
+    { "key": "emailB", "value": "userb@example.com" },
+    { "key": "passwordB", "value": "Passw0rd!123" },
+    { "key": "nameB", "value": "User B" },
+
+    { "key": "accessTokenA", "value": "" },
+    { "key": "refreshTokenA", "value": "" },
+    { "key": "userIdA", "value": "" },
+
+    { "key": "accessTokenB", "value": "" },
+    { "key": "refreshTokenB", "value": "" },
+    { "key": "userIdB", "value": "" },
+
+    { "key": "productId", "value": "" }
+  ],
+  "item": [
+    {
+      "name": "1) Register User A",
+      "request": {
+        "method": "POST",
+        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "url": "{{baseAuth}}/auth/register",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"name\": \"{{nameA}}\",\n  \"email\": \"{{emailA}}\",\n  \"password\": \"{{passwordA}}\",\n  \"role\": \"user\"\n}"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "pm.test('Status is 200 or 409', function () {",
+              "  pm.expect([200, 409]).to.include(pm.response.code);",
+              "});",
+              "if (pm.response.code === 200) {",
+              "  const json = pm.response.json();",
+              "  pm.collectionVariables.set('accessTokenA', json.accessToken || '');",
+              "  pm.collectionVariables.set('refreshTokenA', json.refreshToken || '');",
+              "  pm.collectionVariables.set('userIdA', json.userId || '');",
+              "}"
+            ],
+            "type": "text/javascript"
+          }
+        }
+      ]
+    },
+    {
+      "name": "2) Login User A (always run)",
+      "request": {
+        "method": "POST",
+        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "url": "{{baseAuth}}/auth/login",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"email\": \"{{emailA}}\",\n  \"password\": \"{{passwordA}}\"\n}"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "pm.test('Status is 200', function () { pm.response.to.have.status(200); });",
+              "const json = pm.response.json();",
+              "pm.collectionVariables.set('accessTokenA', json.accessToken || '');",
+              "pm.collectionVariables.set('refreshTokenA', json.refreshToken || '');",
+              "pm.collectionVariables.set('userIdA', json.userId || '');"
+            ],
+            "type": "text/javascript"
+          }
+        }
+      ]
+    },
+    {
+      "name": "3) Create Product (User A)",
+      "request": {
+        "method": "POST",
+        "header": [
+          { "key": "Content-Type", "value": "application/json" },
+          { "key": "Authorization", "value": "Bearer {{accessTokenA}}" }
+        ],
+        "url": "{{baseProduct}}/products",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"title\": \"Gaming Mouse\",\n  \"description\": \"Phase test product\",\n  \"price\": 49.99\n}"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "pm.test('Status is 201 or 200', function () {",
+              "  pm.expect([200, 201]).to.include(pm.response.code);",
+              "});",
+              "const json = pm.response.json();",
+              "pm.collectionVariables.set('productId', json._id || json.id || '');"
+            ],
+            "type": "text/javascript"
+          }
+        }
+      ]
+    },
+    {
+      "name": "4) Update Product (Owner A should pass)",
+      "request": {
+        "method": "PATCH",
+        "header": [
+          { "key": "Content-Type", "value": "application/json" },
+          { "key": "Authorization", "value": "Bearer {{accessTokenA}}" }
+        ],
+        "url": "{{baseProduct}}/products/{{productId}}",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"price\": 59.99\n}"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "pm.test('Owner update success', function () {",
+              "  pm.expect([200]).to.include(pm.response.code);",
+              "});"
+            ],
+            "type": "text/javascript"
+          }
+        }
+      ]
+    },
+    {
+      "name": "5) Register User B",
+      "request": {
+        "method": "POST",
+        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "url": "{{baseAuth}}/auth/register",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"name\": \"{{nameB}}\",\n  \"email\": \"{{emailB}}\",\n  \"password\": \"{{passwordB}}\",\n  \"role\": \"user\"\n}"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "pm.test('Status is 200 or 409', function () {",
+              "  pm.expect([200, 409]).to.include(pm.response.code);",
+              "});"
+            ],
+            "type": "text/javascript"
+          }
+        }
+      ]
+    },
+    {
+      "name": "6) Login User B",
+      "request": {
+        "method": "POST",
+        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "url": "{{baseAuth}}/auth/login",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"email\": \"{{emailB}}\",\n  \"password\": \"{{passwordB}}\"\n}"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "pm.test('Status is 200', function () { pm.response.to.have.status(200); });",
+              "const json = pm.response.json();",
+              "pm.collectionVariables.set('accessTokenB', json.accessToken || '');",
+              "pm.collectionVariables.set('refreshTokenB', json.refreshToken || '');",
+              "pm.collectionVariables.set('userIdB', json.userId || '');"
+            ],
+            "type": "text/javascript"
+          }
+        }
+      ]
+    },
+    {
+      "name": "7) Update Product (User B should be forbidden)",
+      "request": {
+        "method": "PATCH",
+        "header": [
+          { "key": "Content-Type", "value": "application/json" },
+          { "key": "Authorization", "value": "Bearer {{accessTokenB}}" }
+        ],
+        "url": "{{baseProduct}}/products/{{productId}}",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"price\": 99.99\n}"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "pm.test('Non-owner update forbidden', function () {",
+              "  pm.expect(pm.response.code).to.eql(403);",
+              "});"
+            ],
+            "type": "text/javascript"
+          }
+        }
+      ]
+    },
+    {
+      "name": "8) Refresh User A Token",
+      "request": {
+        "method": "POST",
+        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "url": "{{baseAuth}}/auth/refresh",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"refreshToken\": \"{{refreshTokenA}}\"\n}"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "pm.test('Refresh success', function () { pm.response.to.have.status(200); });",
+              "const json = pm.response.json();",
+              "pm.collectionVariables.set('accessTokenA', json.accessToken || '');",
+              "pm.collectionVariables.set('refreshTokenA', json.refreshToken || '');"
+            ],
+            "type": "text/javascript"
+          }
+        }
+      ]
+    },
+    {
+      "name": "9) Logout User A",
+      "request": {
+        "method": "POST",
+        "header": [{ "key": "Authorization", "value": "Bearer {{accessTokenA}}" }],
+        "url": "{{baseAuth}}/auth/logout"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "pm.test('Logout success', function () { pm.response.to.have.status(200); });"
+            ],
+            "type": "text/javascript"
+          }
+        }
+      ]
+    },
+    {
+      "name": "10) Refresh with old token after logout (should fail)",
+      "request": {
+        "method": "POST",
+        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "url": "{{baseAuth}}/auth/refresh",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"refreshToken\": \"{{refreshTokenA}}\"\n}"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "pm.test('Old refresh token rejected', function () {",
+              "  pm.expect(pm.response.code).to.eql(401);",
+              "});"
+            ],
+            "type": "text/javascript"
+          }
+        }
+      ]
+    }
+  ]
+}

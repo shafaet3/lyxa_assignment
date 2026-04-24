@@ -150,3 +150,4 @@ npm run test:product
 - [x] Docker Compose orchestration
 - [x] `.env.example` configuration
 - [x] Swagger API documentation
+- [x] Postman API documentation
